@@ -12,6 +12,7 @@ const DONOR_UID = "donor_alice";
 const RECEIVER_UID = "ngo_bob";
 const OTHER_UID = "stranger_carol";
 const ADMIN_EMAIL = "ssshindedharashiv@gmail.com";
+const SECOND_ADMIN_EMAIL = "vishwasshinde558@gmail.com";
 
 const [emulatorHost, emulatorPortStr] = (
   process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
@@ -94,8 +95,14 @@ test("User profile PII is isolated to owner and verified admin", async () => {
   const adminDb = testEnv
     .authenticatedContext("admin_uid", { email: ADMIN_EMAIL, email_verified: true })
     .firestore();
+  const secondAdminDb = testEnv
+    .authenticatedContext("admin_uid_2", { email: SECOND_ADMIN_EMAIL, email_verified: true })
+    .firestore();
   const spoofAdminDb = testEnv
     .authenticatedContext("spoof_uid", { email: ADMIN_EMAIL, email_verified: false })
+    .firestore();
+  const spoofSecondAdminDb = testEnv
+    .authenticatedContext("spoof_uid_2", { email: SECOND_ADMIN_EMAIL, email_verified: false })
     .firestore();
 
   await assertSucceeds(donorDb.collection("users").doc(DONOR_UID).set(validProfile(DONOR_UID)));
@@ -105,11 +112,13 @@ test("User profile PII is isolated to owner and verified admin", async () => {
   await assertFails(receiverDb.collection("users").doc(DONOR_UID).get());
   await assertFails(receiverDb.collection("users").get());
 
-  // Unverified spoofed admin email denied
+  // Unverified spoofed admin emails denied
   await assertFails(spoofAdminDb.collection("users").get());
+  await assertFails(spoofSecondAdminDb.collection("users").get());
 
-  // Verified admin allowed
+  // Verified admins allowed
   await assertSucceeds(adminDb.collection("users").get());
+  await assertSucceeds(secondAdminDb.collection("users").get());
 
   // Shadow field injection denied
   await assertFails(

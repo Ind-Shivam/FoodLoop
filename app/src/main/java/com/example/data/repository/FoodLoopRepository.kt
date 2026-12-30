@@ -4,7 +4,7 @@ import android.content.Context
 import com.example.R
 import com.example.data.firebase.OperationType
 import com.example.data.firebase.handleFirestoreError
-import com.example.data.model.BOOTSTRAPPED_ADMIN_EMAIL
+import com.example.data.model.BOOTSTRAPPED_ADMIN_EMAILS
 import com.example.data.model.DietaryType
 import com.example.data.model.FoodCategory
 import com.example.data.model.FoodListing
@@ -46,7 +46,8 @@ class FoodLoopRepository(
 
     private fun isBootstrappedAdmin(): Boolean {
         val user = auth.currentUser ?: return false
-        return user.isEmailVerified && user.email.equals(BOOTSTRAPPED_ADMIN_EMAIL, ignoreCase = true)
+        val email = user.email?.trim()?.lowercase() ?: return false
+        return user.isEmailVerified && email in BOOTSTRAPPED_ADMIN_EMAILS
     }
 
     suspend fun checkIsAdmin(uid: String): Boolean {

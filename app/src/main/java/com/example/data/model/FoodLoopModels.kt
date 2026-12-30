@@ -6,7 +6,10 @@ import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
 
-const val BOOTSTRAPPED_ADMIN_EMAIL = "ssshindedharashiv@gmail.com"
+val BOOTSTRAPPED_ADMIN_EMAILS: Set<String> = setOf(
+    "ssshindedharashiv@gmail.com",
+    "vishwasshinde558@gmail.com"
+)
 
 enum class UserRole(val label: String, val subtitle: String) {
     DONOR("Food Donor", "List surplus meals from your kitchen or event"),
