@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">FoodLoop</string>
+    <string name="tagline">Share surplus. Nourish neighbors.</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="nav_browse">Browse</string>
+    <string name="nav_activity">Activity</string>
+    <string name="nav_impact">Impact</string>
+    <string name="nav_sdg">SDGs</string>
+    <string name="cd_food_photo">Surplus food category photo</string>
+    <string name="cd_sdg_banner">Circular food loop illustration</string>
+    <string name="cd_hero_banner">Community volunteers sharing surplus food</string>
+    <string name="cd_profile">Donor and receiver profile</string>
+    <string name="cd_add_listing">Add surplus food listing</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_sign_out">Sign out</string>
+    <string name="cd_foodloop_logo">FoodLoop logo</string>
+</resources>

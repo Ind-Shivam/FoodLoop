@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Registered FoodLoop participant profile for donors (restaurants, messes, households, caterers) and receivers (NGOs, community kitchens).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full name or contact person name (1-80 chars)."
+        },
+        "organizationName": {
+          "type": "string",
+          "description": "Optional restaurant, mess, hostel, or NGO name (0-100 chars)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["DONOR", "RECEIVER", "BOTH"],
+          "description": "Participant role in FoodLoop."
+        },
+        "donorType": {
+          "type": "string",
+          "enum": ["RESTAURANT", "MESS", "HOUSEHOLD", "CATERER", "NGO", "COMMUNITY", "NONE"],
+          "description": "Organization or household type."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional private contact phone number (0-30 chars)."
+        },
+        "city": {
+          "type": "string",
+          "description": "Optional city or neighborhood (0-80 chars)."
+        },
+        "address": {
+          "type": "string",
+          "description": "Optional private street address for pickup or NGO office (0-200 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "role", "donorType", "createdAt", "updatedAt"]
+    },
+    "FoodListing": {
+      "title": "Food Listing",
+      "description": "A surplus edible food listing progressing through AVAILABLE -> REQUESTED -> COLLECTED.",
+      "type": "object",
+      "properties": {
+        "donorId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the donor who created the listing."
+        },
+        "donorName": {
+          "type": "string",
+          "description": "Public donor or establishment display name (1-100 chars)."
+        },
+        "donorType": {
+          "type": "string",
+          "enum": ["RESTAURANT", "MESS", "HOUSEHOLD", "CATERER"],
+          "description": "Source type of the surplus food."
+        },
+        "title": {
+          "type": "string",
+          "description": "Name of the surplus food item (2-100 chars)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional notes on preparation, packaging, or allergens (0-400 chars)."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["COOKED_MEALS", "BAKERY", "PRODUCE", "PACKAGED", "DAIRY_DRINKS"],
+          "description": "Food category."
+        },
+        "quantityLabel": {
+          "type": "string",
+          "description": "Human-readable quantity such as '25 meal boxes' or '8 kg' (1-50 chars)."
+        },
+        "servings": {
+          "type": "integer",
+          "description": "Estimated number of edible servings (1-10000)."
+        },
+        "location": {
+          "type": "string",
+          "description": "Pickup location or neighborhood landmark (2-200 chars)."
+        },
+        "availabilityWindow": {
+          "type": "string",
+          "description": "Pickup availability timeframe (2-100 chars)."
+        },
+        "dietaryType": {
+          "type": "string",
+          "enum": ["VEG", "NON_VEG", "VEGAN", "MIXED"],
+          "description": "Dietary classification."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["AVAILABLE", "REQUESTED", "COLLECTED"],
+          "description": "Current FoodLoop collection status."
+        },
+        "requestedByUid": {
+          "type": "string",
+          "description": "UID of the receiver NGO or person who requested the listing."
+        },
+        "requestedByName": {
+          "type": "string",
+          "description": "Display name of the requesting NGO or receiver (0-100 chars)."
+        },
+        "requestNote": {
+          "type": "string",
+          "description": "Optional pickup note or ETA from the receiver (0-300 chars)."
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when requested via FieldValue.serverTimestamp()."
+        },
+        "collectedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when collected via FieldValue.serverTimestamp()."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "donorId",
+        "donorName",
+        "donorType",
+        "title",
+        "category",
+        "quantityLabel",
+        "servings",
+        "location",
+        "availabilityWindow",
+        "dietaryType",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminMarker": {
+      "title": "Admin Marker",
+      "description": "Read-only server-managed marker document granting administrator privileges to a UID.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether admin access is active."
+        }
+      },
+      "required": ["enabled"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private donor and receiver registration profiles isolated per user UID (admins may list all for the Admin Dashboard)."
+    },
+    "/food_listings/{listingId}": {
+      "schema": { "$ref": "#/entities/FoodListing" },
+      "description": "Surplus edible food listings shared between donors and receivers with strict AVAILABLE -> REQUESTED -> COLLECTED state rules."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Server-managed administrator role markers."
+    }
+  }
+}

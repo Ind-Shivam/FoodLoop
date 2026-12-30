@@ -1,0 +1,207 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'ssshindedharashiv@gmail.com' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    // --- Entity Validators ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.role in ['DONOR', 'RECEIVER', 'BOTH'] &&
+             data.donorType in ['RESTAURANT', 'MESS', 'HOUSEHOLD', 'CATERER', 'NGO', 'COMMUNITY', 'NONE'] &&
+             (!('organizationName' in data) || (data.organizationName is string && data.organizationName.size() <= 100)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 200)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFoodListing(data) {
+      return data.donorId is string && data.donorId.size() >= 1 && data.donorId.size() <= 128 &&
+             data.donorName is string && data.donorName.size() >= 1 && data.donorName.size() <= 100 &&
+             data.donorType in ['RESTAURANT', 'MESS', 'HOUSEHOLD', 'CATERER'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 400)) &&
+             data.category in ['COOKED_MEALS', 'BAKERY', 'PRODUCE', 'PACKAGED', 'DAIRY_DRINKS'] &&
+             data.quantityLabel is string && data.quantityLabel.size() >= 1 && data.quantityLabel.size() <= 50 &&
+             data.servings is int && data.servings >= 1 && data.servings <= 10000 &&
+             data.location is string && data.location.size() >= 2 && data.location.size() <= 200 &&
+             data.availabilityWindow is string && data.availabilityWindow.size() >= 2 && data.availabilityWindow.size() <= 100 &&
+             data.dietaryType in ['VEG', 'NON_VEG', 'VEGAN', 'MIXED'] &&
+             data.status in ['AVAILABLE', 'REQUESTED', 'COLLECTED'] &&
+             (!('requestedByUid' in data) || (data.requestedByUid is string && data.requestedByUid.size() >= 1 && data.requestedByUid.size() <= 128)) &&
+             (!('requestedByName' in data) || (data.requestedByName is string && data.requestedByName.size() <= 100)) &&
+             (!('requestNote' in data) || (data.requestNote is string && data.requestNote.size() <= 300)) &&
+             (!('requestedAt' in data) || isValidTimestamp(data.requestedAt)) &&
+             (!('collectedAt' in data) || isValidTimestamp(data.collectedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection: /admins/{adminUid} ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'donorType', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'organizationName', 'role',
+                         'donorType', 'phone', 'city', 'address', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'organizationName', 'role', 'donorType',
+                         'phone', 'city', 'address', 'updatedAt'
+                       ]) &&
+                       (request.auth.uid == userId || isAdmin());
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // --- Collection: /food_listings/{listingId} ---
+    match /food_listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId);
+
+      // Enforces rule-level visibility matching exact client query filters:
+      // - Browse tab queries where('status', '==', 'AVAILABLE')
+      // - My Donations queries where('donorId', '==', uid)
+      // - My Requests queries where('requestedByUid', '==', uid)
+      // - Admin dashboard queries all listings
+      allow list: if isSignedIn() && (
+        existing().status == 'AVAILABLE' ||
+        existing().donorId == request.auth.uid ||
+        existing().requestedByUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidFoodListing(incoming()) &&
+                       incoming().donorId == request.auth.uid &&
+                       incoming().status == 'AVAILABLE' &&
+                       !('requestedByUid' in incoming()) &&
+                       !('requestedByName' in incoming()) &&
+                       !('requestNote' in incoming()) &&
+                       !('requestedAt' in incoming()) &&
+                       !('collectedAt' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'donorId', 'donorName', 'donorType', 'title', 'category',
+                         'quantityLabel', 'servings', 'location', 'availabilityWindow',
+                         'dietaryType', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'donorId', 'donorName', 'donorType', 'title', 'description',
+                         'category', 'quantityLabel', 'servings', 'location',
+                         'availabilityWindow', 'dietaryType', 'status', 'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidFoodListing(incoming()) &&
+                       incoming().donorId == existing().donorId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Admin override (including correcting terminal COLLECTED states)
+                         isAdmin() ||
+                         // Action 1: Donor edits listing details while AVAILABLE
+                         (existing().status == 'AVAILABLE' &&
+                          incoming().status == 'AVAILABLE' &&
+                          existing().donorId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'donorName', 'donorType', 'title', 'description', 'category',
+                            'quantityLabel', 'servings', 'location', 'availabilityWindow',
+                            'dietaryType', 'updatedAt'
+                          ])) ||
+                         // Action 2: Receiver requests available food (AVAILABLE -> REQUESTED)
+                         (existing().status == 'AVAILABLE' &&
+                          incoming().status == 'REQUESTED' &&
+                          existing().donorId != request.auth.uid &&
+                          incoming().requestedByUid == request.auth.uid &&
+                          'requestedByName' in incoming() &&
+                          'requestedAt' in incoming() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'requestedByUid', 'requestedByName',
+                            'requestNote', 'requestedAt', 'updatedAt'
+                          ])) ||
+                         // Action 3: Requester or Donor releases request (REQUESTED -> AVAILABLE)
+                         (existing().status == 'REQUESTED' &&
+                          incoming().status == 'AVAILABLE' &&
+                          (existing().requestedByUid == request.auth.uid || existing().donorId == request.auth.uid) &&
+                          !('requestedByUid' in incoming()) &&
+                          !('requestedByName' in incoming()) &&
+                          !('requestNote' in incoming()) &&
+                          !('requestedAt' in incoming()) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'requestedByUid', 'requestedByName',
+                            'requestNote', 'requestedAt', 'updatedAt'
+                          ])) ||
+                         // Action 4: Mark food collected (REQUESTED -> COLLECTED by donor/requester, or walk-in AVAILABLE -> COLLECTED by donor)
+                         (incoming().status == 'COLLECTED' &&
+                          'collectedAt' in incoming() &&
+                          ((existing().status == 'REQUESTED' &&
+                            (existing().donorId == request.auth.uid || existing().requestedByUid == request.auth.uid)) ||
+                           (existing().status == 'AVAILABLE' &&
+                            existing().donorId == request.auth.uid)) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'status', 'collectedAt', 'updatedAt'
+                          ]))
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       ((existing().donorId == request.auth.uid && existing().status == 'AVAILABLE') ||
+                        isAdmin());
+    }
+  }
+}

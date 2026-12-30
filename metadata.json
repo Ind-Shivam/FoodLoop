@@ -1,0 +1,6 @@
+{
+  "name": "FoodLoop",
+  "description": "Connect donors with surplus edible food to NGOs and receivers, track Available to Collected status, view admin impact stats, and explore UN SDG connections.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
