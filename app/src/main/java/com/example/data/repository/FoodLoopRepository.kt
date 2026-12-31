@@ -44,15 +44,35 @@ class FoodLoopRepository(
             ?: throw IllegalStateException("Please sign in with Google to continue.")
     }
 
+    private fun matchingAdminEmail(user: com.google.firebase.auth.FirebaseUser): String? {
+        val candidates = buildList {
+            user.email?.let { add(it) }
+            user.providerData.forEach { info ->
+                info.email?.let { add(it) }
+            }
+        }.map { it.trim().lowercase() }
+        return candidates.firstOrNull { it in BOOTSTRAPPED_ADMIN_EMAILS }
+    }
+
     private fun isBootstrappedAdmin(): Boolean {
         val user = auth.currentUser ?: return false
-        val email = user.email?.trim()?.lowercase() ?: return false
-        return user.isEmailVerified && email in BOOTSTRAPPED_ADMIN_EMAILS
+        return user.isEmailVerified && matchingAdminEmail(user) != null
     }
 
     suspend fun checkIsAdmin(uid: String): Boolean {
         if (uid.isBlank()) return false
         if (isBootstrappedAdmin()) return true
+        val user = auth.currentUser
+        if (user != null && matchingAdminEmail(user) != null && !user.isEmailVerified) {
+            try {
+                user.reload().await()
+                if (isBootstrappedAdmin()) return true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Fall through to Firestore admins marker lookup
+            }
+        }
         return try {
             val doc = db.collection(COLLECTION_ADMINS).document(uid).get().await()
             doc.exists()

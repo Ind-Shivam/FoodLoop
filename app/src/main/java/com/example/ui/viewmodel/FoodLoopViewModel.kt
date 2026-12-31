@@ -54,6 +54,10 @@ class FoodLoopViewModel(
     val messages: SharedFlow<AppMessage> = _messages.asSharedFlow()
 
     init {
+        refreshAdminStatus()
+    }
+
+    fun refreshAdminStatus() {
         viewModelScope.launch {
             _isAdmin.value = repository.checkIsAdmin(currentUserId)
         }

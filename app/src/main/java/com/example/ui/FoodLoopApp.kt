@@ -277,10 +277,12 @@ private fun FoodLoopShell(
 
                         FoodLoopTab.IMPACT -> ImpactAdminScreen(
                             isAdmin = isAdmin,
+                            currentUserEmail = userEmail,
                             stats = impactStats,
                             adminListingsState = adminAllListingsState,
                             adminUsersState = adminAllUsersState,
                             isBusy = isBusy,
+                            onRefreshAdmin = viewModel::refreshAdminStatus,
                             onMarkCollected = viewModel::markCollected,
                             onAdminReopen = viewModel::adminReopenListing,
                             onDeleteListing = viewModel::deleteListing

@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.model.BOOTSTRAPPED_ADMIN_EMAILS
 import com.example.data.model.FoodListing
 import com.example.data.model.ImpactStats
 import com.example.data.model.ListingStatus
@@ -69,10 +70,12 @@ import com.example.ui.theme.StatusRequestedFg
 @Composable
 fun ImpactAdminScreen(
     isAdmin: Boolean,
+    currentUserEmail: String,
     stats: ImpactStats,
     adminListingsState: UiState<List<FoodListing>>,
     adminUsersState: UiState<List<UserProfile>>,
     isBusy: Boolean,
+    onRefreshAdmin: () -> Unit,
     onMarkCollected: (String) -> Unit,
     onAdminReopen: (String) -> Unit,
     onDeleteListing: (String) -> Unit
@@ -236,6 +239,84 @@ fun ImpactAdminScreen(
             }
 
             if (isAdmin) {
+                // Authorized Admins card
+                item(key = "admin_accounts_list") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.AdminPanelSettings,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = "Authorized admins (${BOOTSTRAPPED_ADMIN_EMAILS.size})",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                }
+                                IconButton(
+                                    onClick = onRefreshAdmin,
+                                    modifier = Modifier.testTag("refresh_admin_button")
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Refresh,
+                                        contentDescription = "Refresh admin status"
+                                    )
+                                }
+                            }
+                            BOOTSTRAPPED_ADMIN_EMAILS.sorted().forEach { email ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                    shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = email,
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.primary,
+                                            shape = RoundedCornerShape(50)
+                                        ) {
+                                            Text(
+                                                text = if (email.equals(currentUserEmail, ignoreCase = true)) "You" else "Admin",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Admin Registered Users Summary
                 item(key = "admin_users_summary") {
                     Surface(
@@ -431,17 +512,26 @@ fun ImpactAdminScreen(
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
                                 Text(
                                     text = "Admin Controls Restricted",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Participant directory and override tools are reserved for verified FoodLoop administrators.",
+                                    text = "Signed in as ${currentUserEmail.ifBlank { "Google user" }}. Participant directory and override tools are reserved for verified FoodLoop administrators.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                TextButton(
+                                    onClick = onRefreshAdmin,
+                                    modifier = Modifier.testTag("recheck_admin_button")
+                                ) {
+                                    Text("Re-check admin access")
+                                }
                             }
                         }
                     }
